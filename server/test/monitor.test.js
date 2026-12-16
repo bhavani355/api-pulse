@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateInput, validateTarget } from '../src/services/validation.js';
+import { probe, classify } from '../src/services/probe.js';
+import { applyResult, uptime } from '../src/services/transitions.js';
+const allowedOrigins = ['https://example.com'];
+const fresh = () => ({ totalChecks: 0, successfulChecks: 0, history: [], incidents: [] });
+const result = (status, time = 0) => ({ status, code: status === 'UP' ? 200 : 503, latency: 100, error: status === 'UP' ? '' : 'HTTP 503', checkedAt: new Date(time) });
+test('accepts approved HTTPS and demo targets', () => {
+  assert.equal(validateTarget('https://example.com/health', allowedOrigins), 'https://example.com/health');
+  assert.equal(validateTarget('demo://service', allowedOrigins), 'demo://service');
+});
+test('rejects local, unapproved and credential URLs', () => {
+  for (const url of ['http://127.0.0.1', 'https://169.254.169.254/', 'https://other.com', 'https://user:pass@example.com', 'https://example.com.evil.test']) assert.throws(() => validateTarget(url, allowedOrigins));
+});
+test('validates name, interval and immutable URL', () => {
+  assert.throws(() => validateInput({ name: '', interval: 30 }, allowedOrigins));
+  assert.throws(() => validateInput({ name: 'A', interval: 1 }, allowedOrigins));
+  assert.throws(() => validateInput({ name: 'A', interval: 30, url: 'demo://service' }, allowedOrigins, true));
+  assert.deepEqual(validateInput({ name: ' A ', interval: 30 }, allowedOrigins, true), { name: 'A', interval: 30 });
+});
+test('classifies only 2xx as UP', () => { for (const code of [200, 204, 299]) assert.equal(classify(code), 'UP'); for (const code of [301, 400, 503]) assert.equal(classify(code), 'DOWN'); });
+test('probe uses GET without redirects', async () => {
+  const outcome = await probe('https://example.com', { allowedOrigins, fetchImpl: async (url, options) => { assert.equal(options.method, 'GET'); assert.equal(options.redirect, 'manual'); return { status: 302 }; } });
+  assert.equal(outcome.status, 'DOWN'); assert.equal(outcome.code, 302);
+});
+test('network and timeout failures are DOWN', async () => {
+  for (const name of ['TypeError', 'TimeoutError']) { const r = await probe('https://example.com', { allowedOrigins, fetchImpl: async () => { throw Object.assign(new Error(), { name }); } }); assert.equal(r.status, 'DOWN'); assert.equal(r.code, null); assert.ok(r.error); }
+});
+test('simulated service toggles between UP and DOWN', async () => {
+  assert.equal((await probe('demo://service', { allowedOrigins })).status, 'UP');
+  assert.equal((await probe('demo://service', { allowedOrigins, demoDown: true })).status, 'DOWN');
+});
+test('opens one incident, resolves on recovery and reopens for new failure', () => {
+  const e = fresh(); applyResult(e, result('DOWN', 1)); applyResult(e, result('DOWN', 2)); assert.equal(e.incidents.length, 1);
+  applyResult(e, result('UP', 3)); assert.equal(e.incidents[0].resolvedAt.getTime(), 3); assert.equal(uptime(e), 33.3);
+  applyResult(e, result('DOWN', 4)); assert.equal(e.incidents.length, 2); assert.equal(e.incidents[1].resolvedAt, null);
+});
+test('caps stored history while retaining lifetime check totals', () => {
+  const e = fresh(); assert.equal(uptime(e), null); for (let i = 0; i < 110; i++) applyResult(e, result('UP', i)); assert.equal(e.history.length, 100); assert.equal(e.totalChecks, 110); assert.equal(uptime(e), 100);
+});
