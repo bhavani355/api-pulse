@@ -19,6 +19,35 @@ test('validates name, interval and immutable URL', () => {
   assert.throws(() => validateInput({ name: 'A', interval: 30, url: 'demo://service' }, allowedOrigins, true));
   assert.deepEqual(validateInput({ name: ' A ', interval: 30 }, allowedOrigins, true), { name: 'A', interval: 30 });
 });
+test('rejects control characters and unknown fields', () => {
+  assert.throws(
+    () => validateInput({ name: 'Demo\nService', interval: 30, url: 'demo://service' }, allowedOrigins),
+    /control characters/
+  );
+  assert.throws(
+    () => validateTarget('https://example.com/\nhealth', allowedOrigins),
+    /control characters/
+  );
+  assert.throws(
+    () => validateInput({ name: 'Demo', interval: 30, url: 'demo://service', status: 'UP' }, allowedOrigins),
+    /Unexpected field/
+  );
+  assert.throws(
+    () => validateInput({ name: 'Demo', interval: 30, status: 'UP' }, allowedOrigins, true),
+    /Unexpected field/
+  );
+});
+test('rejects invalid body and interval types', () => {
+  for (const body of [null, [], 'invalid']) {
+    assert.throws(() => validateInput(body, allowedOrigins), /Invalid request body/);
+  }
+  for (const interval of ['30', 30.5, NaN, 29, 3601]) {
+    assert.throws(
+      () => validateInput({ name: 'Demo', interval, url: 'demo://service' }, allowedOrigins),
+      /Interval/
+    );
+  }
+});
 test('classifies only 2xx as UP', () => { for (const code of [200, 204, 299]) assert.equal(classify(code), 'UP'); for (const code of [301, 400, 503]) assert.equal(classify(code), 'DOWN'); });
 test('probe uses GET without redirects', async () => {
   const outcome = await probe('https://example.com', { allowedOrigins, fetchImpl: async (url, options) => { assert.equal(options.method, 'GET'); assert.equal(options.redirect, 'manual'); return { status: 302 }; } });

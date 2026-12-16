@@ -3,8 +3,16 @@ export class AppError extends Error {
 }
 
 export const DEMO_URL = 'demo://service';
+const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
+
+function validateFields(body, allowedFields) {
+  const unknown = Object.keys(body).find(key => !allowedFields.includes(key));
+  if (unknown) throw new AppError(400, `Unexpected field: ${unknown}.`);
+}
+
 export function validateTarget(value, allowedOrigins) {
   if (typeof value !== 'string' || value.length > 500) throw new AppError(400, 'Enter a valid target URL.');
+  if (CONTROL_CHARACTERS.test(value)) throw new AppError(400, 'Target URL cannot contain control characters.');
   const input = value.trim();
   if (input === DEMO_URL) return input;
   let url;
@@ -17,6 +25,10 @@ export function validateTarget(value, allowedOrigins) {
 
 export function validateInput(body, allowedOrigins, editing = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AppError(400, 'Invalid request body.');
+  validateFields(body, ['name', 'interval', 'url']);
+  if (typeof body.name !== 'string' || CONTROL_CHARACTERS.test(body.name)) {
+    throw new AppError(400, 'Name cannot contain control characters.');
+  }
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name || name.length > 80) throw new AppError(400, 'Name must contain 1–80 characters.');
   if (!Number.isInteger(body.interval) || body.interval < 30 || body.interval > 3600) {
