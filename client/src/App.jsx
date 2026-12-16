@@ -4,6 +4,32 @@ const emptyForm = { name: '', url: '', interval: 60 };
 const date = value => value ? new Date(value).toLocaleString() : '—';
 const ms = value => value == null ? '—' : `${value} ms`;
 const percent = value => value == null ? '—' : `${value}%`;
+const timestampMs = value => {
+  if (!value) return null;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+};
+const formatDuration = milliseconds => {
+  if (!Number.isFinite(milliseconds) || milliseconds < 0) return '—';
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (hours < 24) return remainingMinutes ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours ? `${days}d ${remainingHours}h` : `${days}d`;
+};
+const incidentDuration = (incident, now) => {
+  const started = timestampMs(incident?.startedAt);
+  if (started === null) return '—';
+  const end = incident.resolvedAt ? timestampMs(incident.resolvedAt) : now;
+  if (!Number.isFinite(end)) return '—';
+  return formatDuration(end - started);
+};
 const statusSymbol = status => status === 'UP' || status === 'RESOLVED' ? '✓' : status === 'DOWN' || status === 'OPEN' ? '!' : '•';
 const badge = status => <span className={`badge ${status.toLowerCase()}`} role="status" aria-label={`Status: ${status}`}><span className="status-symbol" aria-hidden="true">{statusSymbol(status)}</span>{status}</span>;
 
@@ -30,13 +56,14 @@ export default function App() {
   const [endpoints, setEndpoints] = useState([]), [config, setConfig] = useState({ allowedOrigins: [], demoDown: false });
   const [form, setForm] = useState(emptyForm), [editId, setEditId] = useState(null), [selectedId, setSelectedId] = useState(null);
   const [query, setQuery] = useState(''), [filter, setFilter] = useState('ALL'), [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(true), [connectionError, setConnectionError] = useState('');
+  const [now, setNow] = useState(Date.now());
   const sequence = useRef(0);
   async function refresh() {
     const id = ++sequence.current;
     try {
       const [items, settings] = await Promise.all([api.list(), api.config()]);
       if (id !== sequence.current) return;
-      setEndpoints(items); setConfig(settings); setConnectionError('');
+      setEndpoints(items); setConfig(settings); setNow(Date.now()); setConnectionError('');
     } catch (err) { if (id === sequence.current) setConnectionError(err.message); }
     finally { if (id === sequence.current) setLoading(false); }
   }
@@ -72,7 +99,7 @@ export default function App() {
       {loading ? <div className="state loading-state" role="status" aria-live="polite"><span className="spinner" aria-hidden="true"/><strong>Loading monitors…</strong></div> : !visible.length ? <div className="state empty-state"><strong>{endpoints.length ? 'No monitors match your view' : 'No monitors yet'}</strong><p>{endpoints.length ? 'Clear the search or change the status filter.' : 'Add a monitor to start tracking service health.'}</p></div> : <div className="table-wrap"><table><thead><tr><th>Monitor</th><th>Status</th><th>Latency</th><th>Success rate</th><th>Actions</th></tr></thead><tbody>{visible.map(e => <tr key={e._id} className={selected?._id === e._id ? 'selected' : ''}><td data-label="Monitor"><button type="button" className="link" aria-label={`Inspect ${e.name}`} onClick={() => setSelectedId(e._id)}>{e.name}</button><small className="url">{e.url}</small></td><td data-label="Status">{badge(e.status)}</td><td data-label="Latency">{ms(e.lastLatency)}</td><td data-label="Success rate">{percent(e.uptime)}</td><td data-label="Actions"><div className="actions"><button type="button" disabled={!!busy} aria-label={`Check ${e.name} now`} onClick={() => void act('check', async () => { await api.check(e._id); setSelectedId(e._id); }, 'Health check completed.')}>Check now</button><button type="button" disabled={!!busy} aria-label={`Edit ${e.name}`} onClick={() => edit(e)}>Edit</button><button type="button" className="danger" disabled={!!busy} aria-label={`Delete ${e.name}`} onClick={() => remove(e)}>Delete</button></div></td></tr>)}</tbody></table></div>}
     </section>
     <div className="layout equal"><section className="panel"><h2>Response time {selected ? `· ${selected.name}` : ''}</h2><p className="muted">Latest 20 checks · Last checked: {date(selected?.lastCheckedAt)}</p><LatencyChart history={selected?.history || []}/></section><section className="panel"><h2>Check history</h2>{selected?.history.length ? <div className="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>HTTP</th><th>Latency</th></tr></thead><tbody>{selected.history.slice(-8).reverse().map((r,i) => <tr key={i} title={r.error}><td data-label="Time">{date(r.checkedAt)}</td><td data-label="Status">{badge(r.status)}</td><td data-label="HTTP">{r.code ?? '—'}</td><td data-label="Latency">{ms(r.latency)}</td></tr>)}</tbody></table></div> : <div className="state compact-state"><strong>No checks recorded yet</strong><p>Run a manual check or wait for the next scheduled check.</p></div>}</section></div>
-    <section className="panel"><h2>Incident timeline</h2><p className="muted">A failed check opens an incident; the next successful check resolves it.</p>{incidents.length ? <div className="table-wrap"><table><thead><tr><th>Monitor</th><th>Status</th><th>Reason</th><th>Started</th><th>Resolved</th></tr></thead><tbody>{incidents.map(i => <tr key={i._id}><td data-label="Monitor">{i.name}</td><td data-label="Status">{badge(i.resolvedAt ? 'RESOLVED' : 'OPEN')}</td><td data-label="Reason">{i.reason}</td><td data-label="Started">{date(i.startedAt)}</td><td data-label="Resolved">{date(i.resolvedAt)}</td></tr>)}</tbody></table></div> : <div className="state compact-state"><strong>No incidents recorded</strong><p>Service failures that occur will appear here.</p></div>}</section>
+    <section className="panel"><h2>Incident timeline</h2><p className="muted">A failed check opens an incident; the next successful check resolves it.</p>{incidents.length ? <div className="table-wrap"><table><thead><tr><th>Monitor</th><th>Status</th><th>Reason</th><th>Started</th><th>Resolved</th><th>Duration</th></tr></thead><tbody>{incidents.map(i => <tr key={i._id}><td data-label="Monitor">{i.name}</td><td data-label="Status">{badge(i.resolvedAt ? 'RESOLVED' : 'OPEN')}</td><td data-label="Reason">{i.reason}</td><td data-label="Started">{date(i.startedAt)}</td><td data-label="Resolved">{date(i.resolvedAt)}</td><td data-label="Duration"><span className={i.resolvedAt ? 'duration resolved-duration' : 'duration open-duration'}>{incidentDuration(i, now)}</span></td></tr>)}</tbody></table></div> : <div className="state compact-state"><strong>No incidents recorded</strong><p>Service failures that occur will appear here.</p></div>}</section>
     <footer>API Pulse · Local MERN demonstration · Success rate is check-based, not time-weighted uptime.</footer>
   </main>;
 }

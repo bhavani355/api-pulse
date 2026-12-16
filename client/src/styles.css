@@ -194,6 +194,9 @@ tr.selected { background: #17283c; }
   text-align: left;
 }
 .danger { color: #ffb2ba; border-color: #604151; }
+.duration { display: inline-block; min-width: 56px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.open-duration { color: #ffb2ba; }
+.resolved-duration { color: #8cf0c9; }
 
 .chart { height: 145px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid #34445e; padding-top: 14px; }
 .bar-slot { height: 100%; flex: 1; max-width: 40px; display: flex; align-items: flex-end; }
