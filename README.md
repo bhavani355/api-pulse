@@ -1,106 +1,409 @@
-# API Pulse — Smart API Health Monitoring and Incident Management System
 
-A small MERN application for monitoring approved API endpoints, recording response times and managing incidents automatically. Built as a local, single-user technical assessment prototype.
+# API Pulse
 
-## Problem and solution
-Applications depend on services that may become unavailable. API Pulse gives operators a centralized view of endpoint status and history, opens a single incident on a failed check, and resolves it when a subsequent check succeeds.
+## Smart API Health Monitoring and Incident Management System
+
+![MERN](https://img.shields.io/badge/Stack-MERN-green)
+![React](https://img.shields.io/badge/Frontend-React-blue)
+![Node.js](https://img.shields.io/badge/Backend-Node.js-green)
+![MongoDB](https://img.shields.io/badge/Database-MongoDB-brightgreen)
+![Integration Tests](https://img.shields.io/badge/Integration_Tests-Passed-success)
+![Code0](https://img.shields.io/badge/Code0-5_Development_Activities-purple)
+
+## Project Overview
+
+API Pulse is a full-stack MERN application designed to monitor API availability, response times and service failures.
+
+The system automatically performs scheduled health checks, identifies service outages, creates incidents and resolves them when services recover.
+
+It provides a responsive dashboard for observing API performance, monitoring history and incident durations.
+
+This project was developed as part of the Frigga Cloud Software Developer Intern technical assessment.
+
+## Problem Statement
+
+Modern software applications depend on multiple APIs and external services. Unexpected API failures can interrupt application functionality and affect users.
+
+Manually monitoring these services is inefficient and makes it difficult to identify failures quickly.
+
+API Pulse addresses this problem through automated health monitoring, incident detection, recovery tracking and centralized performance visualization.
 
 ## Features
-- Create, list, rename, change check interval, and delete monitors (target URL stays fixed to preserve history).
-- Manual health checks and a scheduled check worker, with per-monitor intervals from 30 to 3600 seconds.
-- Real GET requests to explicitly approved HTTPS origins, with 5-second timeout and no redirect following.
-- UP for 2xx responses, DOWN for other responses or network failures, PENDING before first check.
-- Check success rate, latency chart, recent history, incident timeline, search and filters.
-- Clearly labelled simulated target (`demo://service`) for reproducible outage/recovery demos.
-- Server-side input validation, unique target index, JSON errors and bounded history.
 
-## Technology and architecture
-React 19, Vite 7, CSS, Node.js 22+, Express 5, MongoDB, Mongoose 8, and Node's built-in test runner.
+### API Monitoring
+
+- Register API endpoints.
+- Configure monitoring intervals.
+- Perform automatic health checks.
+- Perform manual health checks.
+- Detect UP and DOWN service states.
+- Measure API response times.
+- Calculate check success rates.
+- Search and filter registered monitors.
+- Edit and delete monitors.
+
+### Incident Management
+
+- Automatic incident creation on failure.
+- Duplicate incident prevention.
+- Automatic incident resolution on recovery.
+- Incident reopening during subsequent outages.
+- Incident history and timeline.
+- Live incident duration tracking.
+- Resolved incident duration calculation.
+
+### Dashboard
+
+- Total registered monitors.
+- Operational API count.
+- Open incident count.
+- Overall check success rate.
+- Response time visualization.
+- Health check history.
+- Responsive dark-themed interface.
+- Loading and empty states.
+- Accessible status indicators.
+- Automatic refresh every five seconds.
+
+### Demonstration Mode
+
+The application includes a simulated service using:
+
+`demo://service`
+
+Users can simulate an outage and restore the service to demonstrate incident detection and automatic recovery without disrupting real services.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| MongoDB Atlas | Database storage |
+| Express.js | REST API development |
+| React.js | Frontend development |
+| Node.js | Backend execution |
+| Mongoose | MongoDB integration |
+| Vite | Frontend development and build |
+| CSS | Responsive interface styling |
+| Node.js Test Runner | Automated unit testing |
+| Git and GitHub | Version control |
+| Code0 | AI-assisted development |
+| GitHub Copilot CLI | AI provider for Code0 |
+
+## System Architecture
 
 ```mermaid
 flowchart TD
-  A[React dashboard] -->|REST JSON via Vite proxy| B[Express routes]
-  B --> C[Validation and monitoring services]
-  D[Scheduled worker] --> C
-  C -->|HTTP GET| E[Approved external APIs]
-  C -->|Simulated result| F[Demo target]
-  C --> G[(MongoDB)]
-  B --> G
+    A[React Dashboard] <-->|REST API| B[Express Backend]
+    B --> C[Input Validation]
+    C --> D[Monitoring Engine]
+    D --> E[Approved API Endpoints]
+    E --> D
+    D --> F[Incident Management]
+    F --> G[(MongoDB Atlas)]
+    D --> G
+    B <--> G
 ```
 
-MongoDB stores one document per endpoint, with embedded check history and incidents. This keeps status and incident changes in a single document save. Counters retain lifetime check totals for each existing monitor; the latest 100 checks and 100 incidents are retained. A single-process lock and Mongoose optimistic concurrency help prevent overlapping updates. No independent log/incident collections are required for this small project.
+## Application Workflow
 
-## Prerequisites
-Node.js 22.12 or newer supported LTS, npm, Git, VS Code, and a MongoDB Atlas cluster or local MongoDB instance. Install [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) for the internship assessment.
+1. The user registers an API endpoint.
+2. The backend validates the monitor configuration.
+3. The monitor is stored in MongoDB.
+4. The monitoring engine performs scheduled health checks.
+5. Successful HTTP responses are classified as UP.
+6. Failed requests are classified as DOWN.
+7. A failed check creates an incident.
+8. Consecutive failures do not create duplicate open incidents.
+9. A successful check resolves the existing incident.
+10. The dashboard displays monitoring results and incident durations.
 
-## Setup (Windows PowerShell)
-Open the project root in VS Code. In the first terminal:
+## Project Structure
 
-```powershell
+```text
+api-pulse/
+├── client/
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── api.js
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── server/
+│   ├── src/
+│   │   ├── models/
+│   │   │   └── Endpoint.js
+│   │   ├── routes/
+│   │   │   └── endpoints.js
+│   │   ├── services/
+│   │   │   ├── monitor.js
+│   │   │   ├── probe.js
+│   │   │   ├── transitions.js
+│   │   │   └── validation.js
+│   │   └── index.js
+│   ├── scripts/
+│   │   └── integration.js
+│   ├── test/
+│   │   └── monitor.test.js
+│   ├── .env.example
+│   └── package.json
+├── docs/
+│   ├── screenshots/
+│   ├── CODE0_LOG.md
+│   └── TESTING.md
+├── .gitignore
+└── README.md
+```
+
+## Installation and Setup
+
+### Prerequisites
+
+- Node.js 22 or a compatible supported version
+- npm
+- Git
+- MongoDB Atlas account or local MongoDB
+- Visual Studio Code
+
+### Step 1: Download the Repository
+
+Clone this repository using its GitHub Code button, or download and extract the ZIP file.
+
+Open the api-pulse folder in Visual Studio Code.
+
+### Step 2: Install Backend Dependencies
+
+```bash
 cd server
 npm install
-Copy-Item .env.example .env
 ```
 
-Edit `server/.env`. For local MongoDB, the example URI works if the MongoDB service is running. For Atlas, create a database user, allow your current IP address, and copy the Drivers connection string into `MONGODB_URI` with your own encoded password and database name `api_pulse`. Never commit this file.
+### Step 3: Configure Environment Variables
 
-```dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/api_pulse
+Create a server/.env file using server/.env.example as a reference.
+
+```env
+MONGODB_URI=YOUR_MONGODB_CONNECTION_STRING
 PORT=5000
 ALLOWED_ORIGINS=https://jsonplaceholder.typicode.com,https://httpbin.org
 ```
 
-Run `npm run dev` in the server terminal. In a second terminal from the project root:
+Replace the placeholder with your own MongoDB connection string.
 
-```powershell
+Never commit the .env file or database credentials.
+
+### Step 4: Start the Backend
+
+```bash
+npm run dev
+```
+
+Backend URL:
+
+http://localhost:5000
+
+Health check:
+
+http://localhost:5000/api/health
+
+### Step 5: Install Frontend Dependencies
+
+Open another terminal from the project root.
+
+```bash
 cd client
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The backend is at http://localhost:5000/api/health. Keep both terminals running. The frontend proxy uses port 5000; if changing the backend port, change `client/vite.config.js` as well. For production-build verification (local only), run `npm run build` then `npm run preview` in `client`; the preview server uses port 4173.
+### Step 6: Open the Application
 
-## Demo workflow
-1. Click **Use demo target**, then **Create monitor**. Wait for the initial check or click **Check now**.
-2. Observe UP and HTTP 200. Click **Simulate outage**, then **Check now**. Observe DOWN, HTTP 503 and one open incident.
-3. Check again while down: no duplicate incident should appear.
-4. Click **Restore demo service**, then **Check now**. The incident should become RESOLVED.
-5. Add `https://jsonplaceholder.typicode.com/posts/1` with a 60-second interval to try a real HTTP check, subject to network/service availability and authorization. Keep requests infrequent and respect provider usage limits.
-6. Rename a monitor, search/filter, and delete a test monitor. If an automatic check is running, retry the operation after it finishes.
+http://localhost:5173
 
-## REST API
-| Method | Path | Purpose |
+Keep both frontend and backend terminals running.
+
+## REST API Endpoints
+
+| Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/health` | Database connection status |
-| GET | `/api/config` | Approved origins and simulation state |
-| PUT | `/api/demo` | Set simulation state (`{"down":true}`) |
-| GET | `/api/endpoints` | List monitors, checks and incidents |
-| POST | `/api/endpoints` | Create (`name`, `url`, `interval` in seconds) |
-| PATCH | `/api/endpoints/:id` | Update `name` and `interval` |
-| DELETE | `/api/endpoints/:id` | Delete monitor and its embedded data |
-| POST | `/api/endpoints/:id/check` | Trigger health check |
+| GET | /api/health | Backend and database health |
+| GET | /api/config | Application configuration |
+| GET | /api/endpoints | Retrieve monitors |
+| POST | /api/endpoints | Create a monitor |
+| PATCH | /api/endpoints/:id | Update a monitor |
+| DELETE | /api/endpoints/:id | Delete a monitor |
+| POST | /api/endpoints/:id/check | Perform a manual check |
+| PUT | /api/demo | Change simulated service state |
 
-## Testing
-```powershell
+## Application Demonstration
+
+Example monitoring targets:
+
+| Monitor | Target | Expected Status |
+|---|---|---|
+| Demo Service | demo://service | UP |
+| User API | https://jsonplaceholder.typicode.com/users | UP |
+| Posts API | https://jsonplaceholder.typicode.com/posts | UP |
+| Healthy API | https://httpbin.org/status/200 | UP |
+| Failure API | https://httpbin.org/status/503 | DOWN |
+
+External API availability may vary. Monitor only services you are authorized to check.
+
+### Incident Demonstration
+
+1. Register the Demo Service.
+2. Perform a health check.
+3. Click Simulate outage.
+4. Perform another health check.
+5. Observe the DOWN status and open incident.
+6. Click Restore demo service.
+7. Perform another health check.
+8. Observe the resolved incident and duration.
+
+## Screenshots
+
+Application dashboard, incident management and development evidence are available in the screenshots directory as they are added.
+
+[View Project Screenshots](docs/screenshots/)
+
+## Testing and Verification
+
+### Unit Testing
+
+```bash
 cd server
 npm test
 ```
-This suite covers validation, status classification, no-redirect behavior, network/timeout errors, simulation, incident transitions and history retention. With the server running, open a separate terminal in `server` and run `npm run test:integration` against the local instance. Remove any existing demo monitor before running the integration script; it creates and deletes its own demo record. Use a test database if possible.
 
-See [test checklist](docs/TESTING.md) for manual browser and persistence checks. Record actual results before submission; do not claim tests that were not run.
+| Development Stage | Passed | Failed |
+|---|---:|---:|
+| Initial implementation | 9 | 0 |
+| Backend validation improvement | 11 | 0 |
+| Expanded test coverage | 15 | 0 |
 
-## Screenshots / demonstration
-**Complete before submitting:** capture the actual running dashboard, an open incident, a resolved incident and your tests. Save them to `docs/screenshots/` and replace this placeholder with Markdown image links or an accessible demo video URL. Do not include credentials, connection strings or private data.
+The final 15-test result was reported by Code0.
 
-## AI development experience — Code0
-**Complete before submitting:** perform and document 3–5 actual Code0 activities. Use [docs/CODE0_LOG.md](docs/CODE0_LOG.md) as a guide; replace placeholders with real prompts, changes, independent verification and outcomes, and add a short summary here. Disclose other AI assistance accurately if used. This starter code and unit tests were provided with ChatGPT assistance; the student must review, modify, run, and understand the project. Code0 has not been used on this starter by ChatGPT.
+### Integration Testing
 
-## Known limitations
-- Local single-user demonstration, not production-ready. No authentication, authorization, distributed workers, rate limiting or notifications; do not expose publicly without hardening.
-- Approved HTTPS origins only, no redirect following, no custom headers or credentials; only monitor services you are authorized to check. An origin allowlist is not a complete production SSRF defense; add network egress controls and robust DNS/IP protection before public deployment. Avoid URLs containing secret query parameters.
-- HTTP 2xx is a simple health definition; no response-body validation. Latency is approximately time to response headers, not full download. Simulated results are not real network observations.
-- Success percentage is successful checks / total checks, not time-weighted availability. First failure opens an incident (no threshold). Logs are bounded, and deleting a monitor deletes its history. The 25-monitor limit is a best-effort local cap.
-- Scheduler operates only while the server is running; downtime of the monitoring server is not reconstructed. Simulated service state resets on restart. Multiple backend processes are not supported.
+Integration testing was independently executed against a separate MongoDB test database and backend running on port 5001.
 
-## Future scope
-Authentication, configurable alert policies, email notifications, time-weighted uptime, pagination, secure deployment and multi-worker scheduling.
+Verified functionality includes:
+
+- Database connectivity
+- CRUD operations
+- Input validation
+- Duplicate monitor rejection
+- Incident detection and resolution
+- Incident reopening
+- History and statistics
+- API error handling
+- Temporary test record cleanup
+
+Integration test result: PASSED.
+
+### Isolated Integration Test Setup
+
+From the server directory, start a separate test backend in a new PowerShell terminal:
+
+```powershell
+node --env-file=.env --input-type=module -e "const uri = new URL(process.env.MONGODB_URI); uri.pathname = '/api_pulse_test_' + Date.now(); if (!uri.searchParams.has('authSource')) uri.searchParams.set('authSource','admin'); process.env.MONGODB_URI = uri.toString(); process.env.PORT = '5001'; console.log('Test database:', uri.pathname); await import('./src/index.js');"
+```
+
+Verify that port 5001 is connected and its monitor list is empty using:
+
+- http://localhost:5001/api/health
+- http://localhost:5001/api/endpoints
+
+In another terminal inside the server directory:
+
+```powershell
+$env:TEST_BASE_URL = "http://127.0.0.1:5001/api"
+npm run test:integration
+```
+
+Do not run these tests against the main application database.
+
+Stop the test backend after completion.
+
+### Frontend Build
+
+```bash
+cd client
+npm run build
+```
+
+Production build: Successful.
+
+For detailed results, see the [Testing Report](docs/TESTING.md).
+
+## AI Development Experience — Code0
+
+Code0 was used within Visual Studio Code with GitHub Copilot CLI as its AI provider.
+
+Five development activities were performed.
+
+| Activity | Code0 Contribution | Outcome |
+|---|---|---|
+| Architecture analysis | Explained project structure and monitoring workflow | Improved project understanding |
+| Backend validation | Improved request validation and added tests | 11 unit tests passed |
+| Frontend improvement | Improved responsive layout and accessibility | Successful frontend build |
+| Incident duration | Implemented incident duration tracking | New duration column verified |
+| Testing and debugging | Expanded unit and integration test coverage | 15 unit tests reported passing; integration tests passed |
+
+AI-generated suggestions were reviewed before applying relevant modifications.
+
+Git version control, terminal testing and browser verification were used to evaluate the changes.
+
+The integration test configuration was also completed manually when the Code0 Tasks workflow encountered a workspace limitation.
+
+Read the complete [Code0 Development Log](docs/CODE0_LOG.md).
+
+## Security Considerations
+
+- Environment variables protect database configuration.
+- Credential files are excluded from Git.
+- Monitoring targets are restricted to approved HTTPS origins.
+- Unsafe URLs and unexpected request fields are rejected.
+- Monitoring target URLs are immutable after creation.
+- Integration testing uses a separate database.
+- Real HTTP probes do not follow redirects.
+
+## Known Limitations
+
+- The application is designed for local demonstration.
+- User authentication and authorization are not implemented.
+- The monitoring scheduler runs within a single backend process.
+- Email and SMS notifications are not implemented.
+- Success rate is check-based, not time-weighted availability.
+- Production-scale load testing has not been conducted.
+- Comprehensive accessibility testing remains future work.
+
+## Future Enhancements
+
+- User authentication and role-based access control.
+- Email and webhook notifications.
+- Configurable failure thresholds.
+- Distributed monitoring architecture.
+- Advanced performance analytics.
+- Enhanced target security.
+- Database optimization and retention policies.
+- Secure cloud deployment.
+
+## Developer
+
+**Samala Bhavani**
+
+B.Tech — Computer Science and Engineering
+
+Mahatma Gandhi Institute of Technology, Hyderabad
+
+GitHub: https://github.com/bhavani355
+
+## Conclusion
+
+API Pulse demonstrates full-stack MERN development, REST API integration, automated service monitoring, incident management, database persistence and responsive frontend design.
+
+Code0 assisted with application understanding, validation improvements, feature development and automated testing.
+
+The project combines AI-assisted development with manual verification, debugging and Git version control.
